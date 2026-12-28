@@ -1,93 +1,96 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Yogiii Car Racing</title>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Yogiii Nitro Racing</title>
 <style>
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{background:#0b1020;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;overflow:hidden}
-  h1{font-size:22px;padding:10px 0 4px;letter-spacing:1px}
-  #hud{display:flex;gap:18px;font-size:16px;padding:4px 0 8px}
-  #hud b{color:#ffd54a}
-  canvas{background:#222;border:3px solid #ffd54a;border-radius:12px;touch-action:none;max-width:96vw}
-  #msg{padding:8px;font-size:15px;color:#cfd8ff;text-align:center}
-  button{background:#ffd54a;color:#111;border:0;border-radius:10px;padding:12px 26px;font-size:17px;font-weight:bold;cursor:pointer}
-</style>
-</head>
-<body>
-<h1>🏎️ YOGIII CAR RACING</h1>
-<div id="hud"><span>Score <b id="score">0</b></span><span>Coins <b id="coins">0</b></span><span>Speed <b id="speed">0</b></span></div>
-<canvas id="game" width="360" height="520"></canvas>
-<div id="msg">Touch left / right side to steer. Dodge cars, collect coins!</div>
-<button id="startBtn">▶ START</button>
+*{margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#05070f;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;overflow:hidden}
+h1{font-size:21px;padding:9px 0 3px;font-style:italic;letter-spacing:1px}h1 span{color:#00e5ff}
+#hud{display:flex;gap:14px;font-size:15px;padding:3px 0 7px}#hud b{color:#ffd54a}
+canvas{border:3px solid #00e5ff;border-radius:12px;touch-action:none;max-width:97vw;background:#87ceeb}
+#controls{display:flex;gap:14px;padding:10px}
+button{border:0;border-radius:12px;padding:13px 24px;font-size:16px;font-weight:bold;cursor:pointer}
+#startBtn{background:#ffd54a;color:#111}#nitroBtn{background:linear-gradient(90deg,#00e5ff,#2979ff);color:#fff;display:none}
+#msg{color:#cfd8ff;font-size:14px;text-align:center;padding:0 10px}
+</style></head><body>
+<h1>YOGIII <span>NITRO</span> RACING</h1>
+<div id="hud"><span>Score <b id="score">0</b></span><span>Coins <b id="coins">0</b></span><span>Near Miss <b id="near">0</b></span><span><b id="speed">0 km/h</b></span></div>
+<canvas id="game" width="380" height="500"></canvas>
+<div id="controls"><button id="startBtn">▶ START RACE</button><button id="nitroBtn">🔥 NITRO</button></div>
+<div id="msg">Touch left / right to steer. Near-miss cars for bonus. Hold NITRO for boost!</div>
 <script>
-const c=document.getElementById('game'),x=c.getContext('2d');
-const W=c.width,H=c.height;
-let running=false,score=0,coins=0,speed=4,frame=0,roadOffset=0;
-let player={x:W/2-22,y:H-110,w:44,h:78,targetX:W/2-22};
-let traffic=[],coinList=[],keys={};
-const colors=['#e53935','#1e88e5','#43a047','#fb8c00','#8e24aa','#00acc1'];
-function reset(){score=0;coins=0;speed=4;frame=0;traffic=[];coinList=[];player.x=W/2-22;player.targetX=player.x;updateHud();}
-function updateHud(){document.getElementById('score').textContent=Math.floor(score);document.getElementById('coins').textContent=coins;document.getElementById('speed').textContent=Math.floor(speed*18)+' km/h';}
-function drawCar(px,py,w,h,color,isPlayer){
-  x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(px+w/2,py+h-4,w/2,8,0,0,7);x.fill();
-  x.fillStyle=color;roundRect(px,py,w,h,10);x.fill();
-  x.fillStyle='#111';roundRect(px+5,py+14,w-10,20,6);x.fill();roundRect(px+5,py+h-30,w-10,14,6);x.fill();
-  x.fillStyle=isPlayer?'#fff59d':'#ffecb3';x.fillRect(px+4,py+2,9,6);x.fillRect(px+w-13,py+2,9,6);
-  x.fillStyle='#c62828';x.fillRect(px+4,py+h-8,9,5);x.fillRect(px+w-13,py+h-8,9,5);
-  x.fillStyle='#000';[[px-3,py+10],[px+w-5,py+10],[px-3,py+h-24],[px+w-5,py+h-24]].forEach(p=>{roundRect(p[0],p[1],8,16,3);x.fill();});
-  if(isPlayer){x.fillStyle='#fff';x.font='bold 11px Arial';x.textAlign='center';x.fillText('YOGIII',px+w/2,py+h/2+4);}
+const c=document.getElementById('game'),x=c.getContext('2d'),W=c.width,H=c.height;
+let running=false,score=0,coins=0,near=0,speed=5,frame=0,offset=0,nitro=false,nitroFuel=100;
+let player={x:W/2,targetX:W/2},traffic=[],coinList=[],particles=[];
+const colors=['#e53935','#1e88e5','#43a047','#fb8c00','#8e24aa','#eceff1','#263238'];
+function hud(){scoreEl.textContent=Math.floor(score);coinsEl.textContent=coins;nearEl.textContent=near;speedEl.textContent=Math.floor(speed*22)+' km/h';}
+const scoreEl=document.getElementById('score'),coinsEl=document.getElementById('coins'),nearEl=document.getElementById('near'),speedEl=document.getElementById('speed');
+function rr(a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();}
+function car(cx,cy,w,h,color,playerCar){
+  x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(cx,cy+h/2,w/2,7,0,0,7);x.fill();
+  const g=x.createLinearGradient(cx-w/2,cy,cx+w/2,cy);g.addColorStop(0,color);g.addColorStop(.5,'#ffffff88');g.addColorStop(.55,color);g.addColorStop(1,color);
+  x.fillStyle=g;rr(cx-w/2,cy-h/2,w,h,12);x.fill();
+  x.fillStyle='#0d1526';rr(cx-w/2+6,cy-h/2+16,w-12,h*.28,7);x.fill();rr(cx-w/2+6,cy+h/2-28,w-12,15,6);x.fill();
+  x.fillStyle='#fff59d';x.fillRect(cx-w/2+4,cy-h/2+3,10,6);x.fillRect(cx+w/2-14,cy-h/2+3,10,6);
+  x.fillStyle='#ff1744';x.fillRect(cx-w/2+4,cy+h/2-9,11,5);x.fillRect(cx+w/2-15,cy+h/2-9,11,5);
+  x.fillStyle='#111';[[-w/2-3,-h/2+12],[w/2-5,-h/2+12],[-w/2-3,h/2-28],[w/2-5,h/2-28]].forEach(p=>{rr(cx+p[0],cy+p[1],8,17,3);x.fill();});
+  if(playerCar){x.fillStyle='#111';x.font='bold 11px Arial';x.textAlign='center';x.fillText('YOGIII',cx,cy+4);
+    if(nitro&&nitroFuel>0){x.fillStyle='#00e5ff';x.beginPath();x.moveTo(cx-14,cy+h/2);x.lineTo(cx-6,cy+h/2+34+Math.random()*18);x.lineTo(cx+2,cy+h/2);x.fill();
+    x.beginPath();x.moveTo(cx+4,cy+h/2);x.lineTo(cx+12,cy+h/2+34+Math.random()*18);x.lineTo(cx+18,cy+h/2);x.fill();}}
 }
-function roundRect(a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();}
-function drawRoad(){
-  x.fillStyle='#2e7d32';x.fillRect(0,0,W,H);
-  x.fillStyle='#37474f';x.fillRect(35,0,W-70,H);
-  x.fillStyle='#eceff1';x.fillRect(35,0,5,H);x.fillRect(W-40,0,5,H);
+function scene(){
+  const sky=x.createLinearGradient(0,0,0,H*.45);sky.addColorStop(0,'#1565c0');sky.addColorStop(1,'#b3e5fc');x.fillStyle=sky;x.fillRect(0,0,W,H*.45);
+  x.fillStyle='#fff59d';x.beginPath();x.arc(W-52,48,24,0,7);x.fill();
+  x.fillStyle='#546e7a';for(let i=0;i<7;i++){const bw=34+(i*17)%28,bh=55+(i*29)%75;x.fillRect(i*56-8,H*.45-bh,bw,bh);}
+  x.fillStyle='#2e7d32';x.fillRect(0,H*.45,W,H*.55);
+  // pseudo-3D road
+  x.fillStyle='#37474f';x.beginPath();x.moveTo(W/2-38,H*.45);x.lineTo(W/2+38,H*.45);x.lineTo(W-8,H);x.lineTo(8,H);x.closePath();x.fill();
+  x.strokeStyle='#eceff1';x.lineWidth=5;x.beginPath();x.moveTo(W/2-38,H*.45);x.lineTo(8,H);x.moveTo(W/2+38,H*.45);x.lineTo(W-8,H);x.stroke();
   x.fillStyle='#ffd54a';
-  for(let y=-60+roadOffset;y<H;y+=60){x.fillRect(W/2-3,y,6,34);}
-  x.fillStyle='rgba(255,255,255,.75)';
-  [122,238].forEach(lx=>{for(let y=-60+((roadOffset+30)%60);y<H;y+=60)x.fillRect(lx,y,4,30);});
+  for(let i=0;i<9;i++){const t=((i/9)+(offset%1)/9)%1,y=H*.45+Math.pow(t,1.7)*(H*.55),w=2+t*7,h=4+t*30;x.fillRect(W/2-w/2,y,w,h);}
+  // nitro bar
+  x.fillStyle='rgba(0,0,0,.45)';rr(12,12,120,14,7);x.fill();x.fillStyle='#00e5ff';rr(14,14,116*Math.max(0,nitroFuel)/100,10,5);x.fill();
+  x.fillStyle='#fff';x.font='bold 10px Arial';x.textAlign='left';x.fillText('NITRO',16,38);
 }
 function spawn(){
-  if(frame%55===0){const lane=[62,158,254][Math.floor(Math.random()*3)];traffic.push({x:lane,y:-90,w:44,h:78,color:colors[Math.floor(Math.random()*colors.length)],v:1.5+Math.random()*1.5});}
-  if(frame%80===0){const lane=[78,174,270][Math.floor(Math.random()*3)];coinList.push({x:lane,y:-30,r:12});}
+  if(frame%48===0){const lane=[-1,0,1][Math.floor(Math.random()*3)];traffic.push({lane,t:0,color:colors[Math.floor(Math.random()*colors.length)],v:.006+Math.random()*.004,passed:false});}
+  if(frame%75===0){const lane=[-1,0,1][Math.floor(Math.random()*3)];coinList.push({lane,t:0});}
 }
-function hit(a,b){return a.x<b.x+b.w-6&&a.x+a.w-6>b.x&&a.y<b.y+b.h-8&&a.y+a.h-8>b.y;}
+function pos(lane,t){const y=H*.45+Math.pow(t,1.7)*(H*.55);const roadHalf=38+t*(W/2-46);return{x:W/2+lane*roadHalf*.62,y,w:18+t*58,h:30+t*72};}
+function reset(){score=0;coins=0;near=0;speed=5;frame=0;nitroFuel=100;traffic=[];coinList=[];player.x=W/2;player.targetX=W/2;hud();}
 function loop(){
-  if(!running)return;
-  frame++;score+=speed/12;speed=Math.min(11,4+score/220);roadOffset=(roadOffset+speed)%60;
-  if(keys.ArrowLeft)player.targetX-=7;
-  if(keys.ArrowRight)player.targetX+=7;
-  player.targetX=Math.max(42,Math.min(W-42-player.w,player.targetX));
-  player.x+=(player.targetX-player.x)*0.22;
-  spawn();drawRoad();
-  coinList=coinList.filter(o=>o.y<H+40);
-  coinList.forEach(o=>{o.y+=speed;x.fillStyle='#ffd54a';x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.fill();x.strokeStyle='#ff8f00';x.lineWidth=3;x.stroke();x.fillStyle='#6d4c00';x.font='bold 13px Arial';x.textAlign='center';x.fillText('₹',o.x,o.y+5);});
-  for(let i=coinList.length-1;i>=0;i--){const o=coinList[i];if(Math.abs(o.x-(player.x+22))<34&&Math.abs(o.y-(player.y+39))<48){coins++;score+=25;coinList.splice(i,1);}}
-  traffic=traffic.filter(o=>o.y<H+100);
-  for(const o of traffic){o.y+=speed-o.v;drawCar(o.x,o.y,o.w,o.h,o.color,false);
-    if(hit(player,o)){gameOver();return;}}
-  drawCar(player.x,player.y,player.w,player.h,'#fdd835',true);
-  updateHud();requestAnimationFrame(loop);
+  if(!running)return;frame++;
+  const boosting=nitro&&nitroFuel>0;
+  speed=Math.min(boosting?15:10.5,(boosting?11:5)+score/260);
+  if(boosting)nitroFuel=Math.max(0,nitroFuel-.55);else nitroFuel=Math.min(100,nitroFuel+.12);
+  score+=speed/9;offset+=speed/90;
+  player.targetX=Math.max(55,Math.min(W-55,player.targetX));player.x+=(player.targetX-player.x)*.24;
+  spawn();scene();
+  coinList=coinList.filter(o=>o.t<1.08);
+  coinList.forEach(o=>{o.t+=.008+speed*.0016;const p=pos(o.lane,o.t);x.fillStyle='#ffd54a';x.beginPath();x.arc(p.x,p.y,5+o.t*11,0,7);x.fill();x.strokeStyle='#ff8f00';x.lineWidth=3;x.stroke();});
+  for(let i=coinList.length-1;i>=0;i--){const p=pos(coinList[i].lane,coinList[i].t);if(p.y>H-105&&Math.abs(p.x-player.x)<48){coins++;score+=30;nitroFuel=Math.min(100,nitroFuel+18);coinList.splice(i,1);}}
+  traffic=traffic.filter(o=>o.t<1.12);
+  for(const o of traffic){o.t+=.006+speed*.0015-o.v;const p=pos(o.lane,o.t);car(p.x,p.y,p.w,p.h,o.color,false);
+    if(p.y>H-105&&p.y<H-35&&Math.abs(p.x-player.x)<58){gameOver();return;}
+    if(!o.passed&&p.y>=H-40){o.passed=true;if(Math.abs(p.x-player.x)<112){near++;score+=60;nitroFuel=Math.min(100,nitroFuel+12);flash('NEAR MISS +60');}}}
+  car(player.x,H-72,66,104,'#fdd835',true);
+  particles.forEach(p=>{x.fillStyle=p.c;x.globalAlpha=p.a;x.font='bold 20px Arial';x.textAlign='center';x.fillText(p.text,W/2,p.y);p.y-=1;p.a-=.02;});x.globalAlpha=1;particles=particles.filter(p=>p.a>0);
+  hud();requestAnimationFrame(loop);
 }
-function gameOver(){
-  running=false;
-  x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,0,W,H);
-  x.fillStyle='#fff';x.textAlign='center';x.font='bold 34px Arial';x.fillText('💥 CRASH!',W/2,H/2-40);
-  x.font='20px Arial';x.fillText('Score: '+Math.floor(score),W/2,H/2);x.fillText('Coins: '+coins,W/2,H/2+34);
-  document.getElementById('msg').textContent='Game over machii! Again play pannalama?';
-  const b=document.getElementById('startBtn');b.textContent='↻ PLAY AGAIN';b.style.display='block';
-}
-function start(){reset();running=true;document.getElementById('startBtn').style.display='none';document.getElementById('msg').textContent='Left / right touch pannu machii!';loop();}
+function flash(text){particles.push({text,y:H*.38,a:1,c:'#00e5ff'});}
+function gameOver(){running=false;x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.textAlign='center';x.font='bold 34px Arial';x.fillText('💥 CRASH!',W/2,H/2-46);x.font='20px Arial';x.fillText('Score: '+Math.floor(score),W/2,H/2);x.fillText('Coins: '+coins+'   Near Miss: '+near,W/2,H/2+34);
+  document.getElementById('msg').textContent='Game over machii! Again race pannalama?';
+  const b=document.getElementById('startBtn');b.textContent='↻ RACE AGAIN';b.style.display='block';document.getElementById('nitroBtn').style.display='none';}
+function start(){reset();running=true;document.getElementById('startBtn').style.display='none';document.getElementById('nitroBtn').style.display='block';document.getElementById('msg').textContent='Steer pannu machii, NITRO hold pannu!';loop();}
 document.getElementById('startBtn').addEventListener('click',start);
-function steer(clientX){const r=c.getBoundingClientRect();const px=(clientX-r.left)*(W/r.width);player.targetX=px-player.w/2;}
+const nb=document.getElementById('nitroBtn');
+['touchstart','mousedown'].forEach(e=>nb.addEventListener(e,ev=>{ev.preventDefault();nitro=true;}));
+['touchend','mouseup','mouseleave'].forEach(e=>nb.addEventListener(e,()=>nitro=false));
+function steer(clientX){const r=c.getBoundingClientRect();player.targetX=(clientX-r.left)*(W/r.width);}
 c.addEventListener('touchstart',e=>{e.preventDefault();steer(e.touches[0].clientX);},{passive:false});
 c.addEventListener('touchmove',e=>{e.preventDefault();steer(e.touches[0].clientX);},{passive:false});
 c.addEventListener('mousemove',e=>{if(running)steer(e.clientX);});
-window.addEventListener('keydown',e=>keys[e.key]=true);
-window.addEventListener('keyup',e=>keys[e.key]=false);
-drawRoad();drawCar(player.x,player.y,player.w,player.h,'#fdd835',true);
-</script>
-</body>
-</html>
+window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')player.targetX-=42;if(e.key==='ArrowRight')player.targetX+=42;if(e.key===' ')nitro=true;});
+window.addEventListener('keyup',e=>{if(e.key===' ')nitro=false;});
+scene();car(player.x,H-72,66,104,'#fdd835',true);hud();
+</script></body></html>
